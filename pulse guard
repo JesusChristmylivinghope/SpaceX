@@ -1,0 +1,74 @@
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import train_test_split
+
+class PulseGuardModel:
+    def __init__(self):
+        self.model_sys = RandomForestRegressor(n_estimators=100, random_state=42)
+        self.model_dia = RandomForestRegressor(n_estimators=100, random_state=42)
+        self.train_model()
+
+    def generate_data(self):
+        np.random.seed(42)
+        data = pd.DataFrame({
+            'Age': np.random.randint(20, 70, 500),
+            'BMI': np.random.uniform(18, 35, 500),
+            'Heart_Rate': np.random.randint(60, 110, 500),
+            'SpO2': np.random.uniform(90, 100, 500),
+            'Stress_Level': np.random.randint(1, 10, 500),
+            'Activity_Level': np.random.randint(2000, 15000, 500),
+            'Sleep_Hours': np.random.uniform(4, 9, 500)
+        })
+
+        data['Systolic_BP'] = (
+            90 +
+            0.5 * data['Age'] +
+            0.7 * data['BMI'] +
+            0.3 * data['Heart_Rate'] +
+            1.5 * data['Stress_Level']
+        )
+
+        data['Diastolic_BP'] = (
+            60 +
+            0.3 * data['Age'] +
+            0.5 * data['BMI'] +
+            0.2 * data['Heart_Rate']
+        )
+
+        return data
+
+    def train_model(self):
+        data = self.generate_data()
+
+        X = data.drop(['Systolic_BP', 'Diastolic_BP'], axis=1)
+        y_sys = data['Systolic_BP']
+        y_dia = data['Diastolic_BP']
+
+        X_train, X_test, y_train_sys, y_test_sys = train_test_split(
+            X, y_sys, test_size=0.2, random_state=42
+        )
+
+        _, _, y_train_dia, y_test_dia = train_test_split(
+            X, y_dia, test_size=0.2, random_state=42
+        )
+
+        self.model_sys.fit(X_train, y_train_sys)
+        self.model_dia.fit(X_train, y_train_dia)
+
+    def predict(self, features):
+        systolic = self.model_sys.predict([features])[0]
+        diastolic = self.model_dia.predict([features])[0]
+        return systolic, diastolic
+
+    def classify_bp(self, systolic, diastolic):
+        if systolic < 120 and diastolic < 80:
+            return "Normal"
+        elif 120 <= systolic < 130 and diastolic < 80:
+            return "Elevated"
+        elif 130 <= systolic < 140 or 80 <= diastolic < 90:
+            return "Stage 1 Hypertension"
+        elif 140 <= systolic < 180 or 90 <= diastolic < 120:
+            return "Stage 2 Hypertension"
+        else:
+            return "Hypertensive Crisis"
